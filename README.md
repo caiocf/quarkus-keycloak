@@ -1,72 +1,43 @@
-# quarkus-keycloak project
-Este projeto é feito usando Quarkus.
+# Autenticação e autorização com Quarkus e Keycloak
 
-Se quiser aprender mais sobre o Quarkus visite o site:  https://quarkus.io/ 
+Montei este lab para testar como duas pessoas autenticadas podem ter acesso diferente à mesma API. O frontend usa um cliente público do Keycloak. A API Quarkus recebe o token e aplica as roles configuradas no realm `meetup`.
 
+## Arquitetura
 
-### Visão Geral:
-Este projeto demo possui componentes abaixo,os principais são um frontEnd e um backEnd e ambos se conectam no Keycloak:
+O Nginx serve a interface e encaminha as chamadas para a API e para o Keycloak. O MySQL armazena os dados do Keycloak.
 
-* Front: Página Web em Html com cliente público conectando no KeyCloak
-* BackEnd: Uma API RestFull Quarkus e conectando no Keycloak via cliente privado.
-* Keycloak: Criado um Reaml Keycloak com o nome meetup e dois usuários (user1 e user2) e duas roles (user e admin) respectivamente associado a cada usuário.
-* Ngnix: Um balanceador serve o conteúdo estático do frontEnd(html) e balanceador para a APi e o KeyCloak.
-* Mysql: Banco de dados para salvar os schema do Keycloak.
+![Fluxo do frontend e da API Quarkus com Keycloak](flow/demo.PNG)
 
-<br/>
-Abaixo possui o desenho da solução demo do projeto.
+## Executar localmente
 
-![alt text](flow/demo.PNG)
+Com Docker e Docker Compose disponíveis, execute na raiz do repositório:
 
-<br/>
-
-Requitos para executar o projeto:
- * Docker versão 20 ou superior  https://www.docker.com/products/docker-desktop/
-
-<br/>
-
-### Subindo o projeto:
-O processo de subir demorar alguns minutos, devido se ter colocado o build [Dockerfile](quarkus-rest-app/Dockerfile.jvm) da backend Quarkus dentro da imagem docker para que não precise do Java e Maven instalado no computador para testar a demo.
-
-<br/>
-
-
-Execute o comando abaixo e depois acesse a URL http://gateway.docker.internal
-```shell
- docker-compose up  --remove-orphans
+```sh
+docker compose up --build
 ```
 
-<br/>
+Abra [a interface do lab](http://gateway.docker.internal). A configuração usa o hostname `gateway.docker.internal` para o frontend e para o realm. Confira se ele resolve no seu ambiente Docker e se a porta 80 está livre. O primeiro build da API pode demorar alguns minutos.
 
-#### Tela do FrontEnd
-![tela do front end html](flow/tela_frontEnd_demo.PNG)
+Se o navegador não resolver esse hostname, confira primeiro com `docker compose ps` se o Nginx publicou a porta 80. O frontend e o emissor dos tokens OIDC usam o mesmo hostname, então qualquer adaptação precisa manter a configuração de ambos consistente.
 
+## Verificar as permissões
 
-Onde temos opções de login, mostrar token e logout e o envio do token para API.
+Na interface, faça login com `user1` (senha `user1`) para testar a role `user`. Saia e repita com `user2` (senha `user2`) para testar a role `admin`. Essas contas são exclusivas da demonstração local.
 
-Dados Login do realm Meetup:
-* Usuário: user1 e senha: user1  perfil/role: user
-* Usuário: user2 e senha: user2  perfil/role: admin
+| Rota | Acesso esperado |
+| --- | --- |
+| `/api/public/` | Qualquer pessoa, sem login. |
+| `/api/users/` | Role `user`. |
+| `/api/admins/` | Role `admin`. |
+| `/api/users_admins/` | Role `user` ou `admin`. |
+| `/api/authenticated/` | Qualquer pessoa autenticada. |
 
-<br/>
+Para conferir a autorização, chame `/api/admins/` primeiro como `user1` e depois como `user2`. O resultado esperado é acesso negado no primeiro caso e sucesso no segundo.
 
-#### Detalhamento do EndPoints
-* Url FronEnd: http://gateway.docker.internal
-* Url KeyCloak (usuário: admin e senha: password): http://gateway.docker.internal/admin  
-* API BackEnd:
-  * Url Publica: http://gateway.docker.internal/api/public/
-  * Apenas com a Role: user
-    *  http://gateway.docker.internal/api/users/
-  * Apenas com a Role: admin
-    * http://gateway.docker.internal/api/admins/
-  * Com qualquer uma das Roles: admin ou user
-      * http://gateway.docker.internal/api/users_admins/
-  * Autenticado no Keycloak e não valida a nenhuma role:
-    * http://gateway.docker.internal/api/authenticated/
+![Interface de login e teste de chamadas à API](flow/tela_frontEnd_demo.PNG)
 
-     
-<br/>
+Para encerrar, execute `docker compose down`.
 
-### Material de apoio como escolher o tipo do fluxo de autorização:
+## Material de apoio
 
-![como escolher o fluxo de autorização](flow/como_escolher_fluxo_autorizacao.PNG)
+![Guia de escolha do fluxo de autorização](flow/como_escolher_fluxo_autorizacao.PNG)
